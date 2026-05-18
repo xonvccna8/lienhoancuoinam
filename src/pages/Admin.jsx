@@ -109,11 +109,19 @@ export default function Admin() {
     }
   };
 
-  const exportToWord = async () => {
-    const totalStudents = students.filter(s => s.studentParticipating).length;
-    const totalParents = students.filter(s => s.parentParticipating).length;
-    const totalPaid = students.filter(s => s.hasPaid).length;
-    const totalUnpaid = students.length - totalPaid;
+  const exportToWord = async (filterType = 'all') => {
+    let filteredStudents = students;
+    let titlePrefix = "DANH SÁCH TỔNG HỢP";
+    
+    if (filterType === 'participating') {
+      filteredStudents = students.filter(s => s.studentParticipating || s.parentParticipating);
+      titlePrefix = "DANH SÁCH THAM GIA";
+    } else if (filterType === 'not-participating') {
+      filteredStudents = students.filter(s => !s.studentParticipating && !s.parentParticipating);
+      titlePrefix = "DANH SÁCH KHÔNG THAM GIA";
+    }
+
+    const totalFiltered = filteredStudents.length;
 
     const tableRows = [
       new TableRow({
@@ -125,7 +133,7 @@ export default function Admin() {
           new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Đã đóng tiền", bold: true })] })], width: { size: 20, type: WidthType.PERCENTAGE } }),
         ],
       }),
-      ...students.map((student, index) => {
+      ...filteredStudents.map((student, index) => {
         return new TableRow({
           children: [
             new TableCell({ children: [new Paragraph(String(index + 1))] }),
@@ -143,21 +151,18 @@ export default function Admin() {
         properties: {},
         children: [
           new Paragraph({
-            text: "DANH SÁCH THAM GIA LIÊN HOAN LỚP 12D10",
+            text: `${titlePrefix} LIÊN HOAN LỚP 12D10`,
             heading: HeadingLevel.HEADING_1,
             alignment: AlignmentType.CENTER,
             spacing: { after: 400 },
           }),
           new Paragraph({
             children: [
-              new TextRun({ text: "TỔNG HỢP:", bold: true, size: 28 }),
+              new TextRun({ text: `TỔNG SỐ: ${totalFiltered} NGƯỜI`, bold: true, size: 28 }),
             ],
             spacing: { after: 200 },
           }),
-          new Paragraph({ text: `- Tổng số học sinh tham gia: ${totalStudents}` }),
-          new Paragraph({ text: `- Tổng số phụ huynh tham gia: ${totalParents}` }),
-          new Paragraph({ text: `- Số người đã đóng tiền: ${totalPaid}` }),
-          new Paragraph({ text: `- Số người chưa đóng tiền: ${totalUnpaid}` }),
+          new Paragraph({ text: filterType === 'all' ? `- Số người chưa đóng tiền: ${students.length - students.filter(s => s.hasPaid).length}` : "" }),
           new Paragraph({ text: "", spacing: { after: 400 } }),
           new Table({
             rows: tableRows,
@@ -175,8 +180,12 @@ export default function Admin() {
       }],
     });
 
+    const fileName = filterType === 'all' 
+      ? "Tong_Hop_Lien_Hoan_12D10.docx" 
+      : (filterType === 'participating' ? "Tham_Gia_12D10.docx" : "Khong_Tham_Gia_12D10.docx");
+
     const blob = await Packer.toBlob(doc);
-    saveAs(blob, "Danh_Sach_Lien_Hoan_12D10.docx");
+    saveAs(blob, fileName);
   };
 
   if (!isAuthenticated) {
@@ -219,16 +228,26 @@ export default function Admin() {
           <button onClick={handleLogout} className="btn" style={{backgroundColor: 'rgba(255, 77, 79, 0.2)', color: '#ff4d4f', border: '1px solid rgba(255, 77, 79, 0.5)', padding: '10px 20px', fontSize: '1.1rem', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center'}}>
             Đăng xuất
           </button>
-          <button onClick={exportToWord} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', fontSize: '1.1rem'}}>
-            <Download size={20} /> Xuất File Word
-          </button>
         </div>
       </div>
       
-      <div style={{marginBottom: '25px', textAlign: 'center'}}>
+      <div style={{marginBottom: '20px', textAlign: 'center'}}>
         <h3 style={{fontSize: '1.5rem', fontWeight: '500', color: '#ffdf00', margin: 0}}>
           Giáo viên chủ nhiệm: Thầy Nguyễn Văn Xô
         </h3>
+      </div>
+
+      {/* Nút xuất file Word */}
+      <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '15px', marginBottom: '25px'}}>
+        <button onClick={() => exportToWord('all')} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', fontSize: '1.1rem', backgroundColor: 'rgba(56, 189, 248, 0.2)', border: '1px solid rgba(56, 189, 248, 0.5)'}}>
+          <Download size={20} /> Danh sách Tổng hợp
+        </button>
+        <button onClick={() => exportToWord('participating')} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', fontSize: '1.1rem', backgroundColor: 'rgba(74, 222, 128, 0.2)', border: '1px solid rgba(74, 222, 128, 0.5)', color: '#4ade80'}}>
+          <Download size={20} /> Danh sách Tham Gia
+        </button>
+        <button onClick={() => exportToWord('not-participating')} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 20px', fontSize: '1.1rem', backgroundColor: 'rgba(255, 77, 79, 0.2)', border: '1px solid rgba(255, 77, 79, 0.5)', color: '#ff4d4f'}}>
+          <Download size={20} /> Danh sách Không Tham Gia
+        </button>
       </div>
       
       <div className="stats-grid">
