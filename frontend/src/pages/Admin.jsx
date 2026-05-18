@@ -1,0 +1,301 @@
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { Edit2, Save, Download } from 'lucide-react';
+import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, HeadingLevel, AlignmentType } from 'docx';
+import { saveAs } from 'file-saver';
+
+const API_URL = 'http://localhost:5000/api';
+
+export default function Admin() {
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  
+  // Edit state
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState('');
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchStudents();
+    }
+  }, [isAuthenticated]);
+
+  const fetchStudents = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/students`);
+      setStudents(response.data);
+      setLoading(false);
+    } catch (error) {
+      console.error("Lỗi khi tải dữ liệu:", error);
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    if (password === '12d10@2025') {
+      setIsAuthenticated(true);
+      setError('');
+    } else {
+      setError('Mật khẩu không đúng!');
+    }
+  };
+
+  const handlePaymentChange = async (id, currentValue) => {
+    const newValue = !currentValue;
+    setStudents(prev => prev.map(student => 
+      student.id === id ? { ...student, hasPaid: newValue } : student
+    ));
+
+    try {
+      await axios.post(`${API_URL}/students/update-payment`, {
+        id,
+        hasPaid: newValue,
+        password: password
+      });
+    } catch (error) {
+      console.error("Lỗi cập nhật đóng tiền:", error);
+      setStudents(prev => prev.map(student => 
+        student.id === id ? { ...student, hasPaid: currentValue } : student
+      ));
+      alert("Lỗi khi cập nhật trạng thái đóng tiền.");
+    }
+  };
+
+  const handleEditClick = (student) => {
+    setEditingId(student.id);
+    setEditName(student.name);
+  };
+
+  const handleSaveName = async (id) => {
+    if (!editName.trim()) {
+      alert("Tên không được để trống");
+      return;
+    }
+    
+    const oldStudent = students.find(s => s.id === id);
+    
+    // Optimistic Update
+    setStudents(prev => prev.map(student => 
+      student.id === id ? { ...student, name: editName } : student
+    ));
+    setEditingId(null);
+
+    try {
+      await axios.post(`${API_URL}/students/update-name`, {
+        id,
+        name: editName,
+        password: password
+      });
+    } catch (error) {
+      console.error("Lỗi cập nhật tên:", error);
+      // Revert lại
+      setStudents(prev => prev.map(student => 
+        student.id === id ? { ...student, name: oldStudent.name } : student
+      ));
+      alert("Lỗi khi cập nhật tên học sinh.");
+    }
+  };
+
+  const exportToWord = async () => {
+    const totalStudents = students.filter(s => s.studentParticipating).length;
+    const totalParents = students.filter(s => s.parentParticipating).length;
+    const totalPaid = students.filter(s => s.hasPaid).length;
+    const totalUnpaid = students.length - totalPaid;
+
+    const tableRows = [
+      new TableRow({
+        children: [
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "STT", bold: true })] })], width: { size: 10, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Họ và tên", bold: true })] })], width: { size: 40, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "HS Tham gia", bold: true })] })], width: { size: 15, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "PH Tham gia", bold: true })] })], width: { size: 15, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Đã đóng tiền", bold: true })] })], width: { size: 20, type: WidthType.PERCENTAGE } }),
+        ],
+      }),
+      ...students.map((student, index) => {
+        return new TableRow({
+          children: [
+            new TableCell({ children: [new Paragraph(String(index + 1))] }),
+            new TableCell({ children: [new Paragraph(student.name)] }),
+            new TableCell({ children: [new Paragraph(student.studentParticipating ? "Có" : "Không")] }),
+            new TableCell({ children: [new Paragraph(student.parentParticipating ? "Có" : "Không")] }),
+            new TableCell({ children: [new Paragraph(student.hasPaid ? "Rồi" : "Chưa")] }),
+          ],
+        });
+      })
+    ];
+
+    const doc = new Document({
+      sections: [{
+        properties: {},
+        children: [
+          new Paragraph({
+            text: "DANH SÁCH THAM GIA LIÊN HOAN LỚP 12D10",
+            heading: HeadingLevel.HEADING_1,
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 400 },
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({ text: "TỔNG HỢP:", bold: true, size: 28 }),
+            ],
+            spacing: { after: 200 },
+          }),
+          new Paragraph({ text: `- Tổng số học sinh tham gia: ${totalStudents}` }),
+          new Paragraph({ text: `- Tổng số phụ huynh tham gia: ${totalParents}` }),
+          new Paragraph({ text: `- Số người đã đóng tiền: ${totalPaid}` }),
+          new Paragraph({ text: `- Số người chưa đóng tiền: ${totalUnpaid}` }),
+          new Paragraph({ text: "", spacing: { after: 400 } }),
+          new Table({
+            rows: tableRows,
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: {
+              top: { style: BorderStyle.SINGLE, size: 1 },
+              bottom: { style: BorderStyle.SINGLE, size: 1 },
+              left: { style: BorderStyle.SINGLE, size: 1 },
+              right: { style: BorderStyle.SINGLE, size: 1 },
+              insideHorizontal: { style: BorderStyle.SINGLE, size: 1 },
+              insideVertical: { style: BorderStyle.SINGLE, size: 1 },
+            },
+          }),
+        ],
+      }],
+    });
+
+    const blob = await Packer.toBlob(doc);
+    saveAs(blob, "Danh_Sach_Lien_Hoan_12D10.docx");
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '70vh', gap: '20px'}}>
+        <h2 className="title" style={{fontSize: '3rem', marginBottom: '10px'}}>TRANG GIÁO VIÊN</h2>
+        <h3 style={{fontSize: '1.5rem', fontWeight: '500', color: '#ffdf00', marginBottom: '20px'}}>
+          Giáo viên chủ nhiệm: Thầy Nguyễn Văn Xô
+        </h3>
+        <form onSubmit={handleLogin} style={{display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'center', width: '100%', maxWidth: '400px'}}>
+          <input 
+            type="password" 
+            placeholder="Nhập mật khẩu bảo vệ..." 
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="input-glass"
+            style={{padding: '15px 20px', fontSize: '1.2rem', width: '100%', maxWidth: '100%'}}
+          />
+          {error && <p style={{color: '#ff4d4f', margin: 0, fontSize: '1.1rem'}}>{error}</p>}
+          <button type="submit" className="btn btn-primary" style={{padding: '12px 30px', fontSize: '1.2rem', width: '100%'}}>
+            Xác nhận Đăng Nhập
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (loading) return <div className="loader"></div>;
+
+  const totalStudents = students.filter(s => s.studentParticipating).length;
+  const totalParents = students.filter(s => s.parentParticipating).length;
+  const totalPaid = students.filter(s => s.hasPaid).length;
+  const totalUnpaid = students.length - totalPaid;
+
+  return (
+    <div>
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '15px'}}>
+        <h1 className="title" style={{fontSize: '2.5rem', margin: 0}}>QUẢN LÝ LIÊN HOAN</h1>
+        <button onClick={exportToWord} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', fontSize: '1.1rem'}}>
+          <Download size={20} /> Xuất File Word
+        </button>
+      </div>
+      
+      <div style={{marginBottom: '25px', textAlign: 'center'}}>
+        <h3 style={{fontSize: '1.5rem', fontWeight: '500', color: '#ffdf00', margin: 0}}>
+          Giáo viên chủ nhiệm: Thầy Nguyễn Văn Xô
+        </h3>
+      </div>
+      
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div>Học sinh tham gia</div>
+          <div className="stat-value">{totalStudents}</div>
+        </div>
+        <div className="stat-card">
+          <div>Phụ huynh tham gia</div>
+          <div className="stat-value">{totalParents}</div>
+        </div>
+        <div className="stat-card" style={{borderColor: 'rgba(74, 222, 128, 0.5)'}}>
+          <div>Đã đóng tiền</div>
+          <div className="stat-value" style={{color: '#4ade80'}}>{totalPaid}</div>
+        </div>
+        <div className="stat-card" style={{borderColor: 'rgba(255, 77, 79, 0.5)'}}>
+          <div>Chưa đóng tiền</div>
+          <div className="stat-value" style={{color: '#ff4d4f'}}>{totalUnpaid}</div>
+        </div>
+      </div>
+
+      <div className="glass-table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>STT</th>
+              <th>Họ và tên</th>
+              <th style={{textAlign: 'center'}}>HS Tham gia</th>
+              <th style={{textAlign: 'center'}}>PH Tham gia</th>
+              <th style={{textAlign: 'center', color: '#4ade80'}}>Đóng tiền</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((student, index) => (
+              <tr key={student.id}>
+                <td>{index + 1}</td>
+                <td style={{fontWeight: '600'}}>
+                  {editingId === student.id ? (
+                    <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
+                      <input 
+                        type="text" 
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="input-glass"
+                        style={{padding: '5px 10px', fontSize: '1rem', width: 'auto'}}
+                        autoFocus
+                      />
+                      <button onClick={() => handleSaveName(student.id)} className="icon-btn" title="Lưu">
+                        <Save size={18} color="#4ade80" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
+                      {student.name}
+                      <button onClick={() => handleEditClick(student)} className="icon-btn" title="Sửa tên">
+                        <Edit2 size={16} color="rgba(255, 255, 255, 0.6)" />
+                      </button>
+                    </div>
+                  )}
+                </td>
+                <td style={{textAlign: 'center'}}>
+                  {student.studentParticipating ? '✅' : '❌'}
+                </td>
+                <td style={{textAlign: 'center'}}>
+                  {student.parentParticipating ? '✅' : '❌'}
+                </td>
+                <td>
+                  <div className="checkbox-container">
+                    <input 
+                      type="checkbox" 
+                      className="custom-checkbox"
+                      checked={student.hasPaid}
+                      onChange={() => handlePaymentChange(student.id, student.hasPaid)}
+                    />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

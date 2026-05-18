@@ -1,0 +1,107 @@
+const express = require('express');
+const cors = require('cors');
+const admin = require('firebase-admin');
+const studentsList = require('./studentsData');
+const serviceAccount = require('./firebase-service-account.json');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Khởi tạo Firebase Admin
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+const db = admin.firestore();
+const studentsCollection = db.collection('students_party_12d10');
+
+// Khởi tạo dữ liệu nếu chưa có
+async function initData() {
+  const snapshot = await studentsCollection.limit(1).get();
+  if (snapshot.empty) {
+    console.log("Đang khởi tạo dữ liệu học sinh...");
+    const batch = db.batch();
+    studentsList.forEach(student => {
+      const docRef = studentsCollection.doc(student.id.toString());
+      batch.set(docRef, {
+        id: student.id,
+        name: student.name,
+        studentParticipating: false,
+        parentParticipating: false,
+        hasPaid: false
+      });
+    });
+    await batch.commit();
+    console.log("Khởi tạo dữ liệu thành công!");
+  }
+}
+initData();
+
+// API Lấy danh sách học sinh
+app.get('/api/students', async (req, res) => {
+  try {
+    const snapshot = await studentsCollection.orderBy('id').get();
+    const students = [];
+    snapshot.forEach(doc => {
+      students.push({ id_doc: doc.id, ...doc.data() });
+    });
+    res.json(students);
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi khi lấy dữ liệu' });
+  }
+});
+
+// API Cập nhật trạng thái tham gia
+app.post('/api/students/update-participation', async (req, res) => {
+  const { id, field, value } = req.body;
+  // field: 'studentParticipating' hoặc 'parentParticipating'
+  try {
+    const docRef = studentsCollection.doc(id.toString());
+    await docRef.update({
+      [field]: value
+    });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi cập nhật dữ liệu' });
+  }
+});
+
+// API Cập nhật trạng thái đóng tiền (Dành cho giáo viên)
+app.post('/api/students/update-payment', async (req, res) => {
+  const { id, hasPaid, password } = req.body;
+  
+  if (password !== '12d10@2025') {
+    return res.status(403).json({ error: 'Sai mật khẩu!' });
+  }
+
+  try {
+    const docRef = studentsCollection.doc(id.toString());
+    await docRef.update({ hasPaid });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi cập nhật trạng thái đóng tiền' });
+  }
+});
+
+// API Cập nhật tên học sinh (Dành cho giáo viên)
+app.post('/api/students/update-name', async (req, res) => {
+  const { id, name, password } = req.body;
+  
+  if (password !== '12d10@2025') {
+    return res.status(403).json({ error: 'Sai mật khẩu!' });
+  }
+
+  try {
+    const docRef = studentsCollection.doc(id.toString());
+    await docRef.update({ name });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi cập nhật tên học sinh' });
+  }
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`Backend server is running on port ${PORT}`);
+});
