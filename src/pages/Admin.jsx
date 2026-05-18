@@ -223,10 +223,6 @@ export default function Admin() {
       ];
     }
 
-    const doc = new Document({
-      sections: [{
-        properties: {},
-        children: [
     let documentChildren = [];
     
     if (filterType === 'commitment') {
