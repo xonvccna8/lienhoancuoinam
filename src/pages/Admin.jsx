@@ -9,8 +9,8 @@ const API_URL = '/api';
 export default function Admin() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [password, setPassword] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem('adminAuth') === 'true');
+  const [password, setPassword] = useState(() => localStorage.getItem('adminPass') || '');
   const [error, setError] = useState('');
   
   // Edit state
@@ -39,9 +39,18 @@ export default function Admin() {
     if (password === '12d10@2025') {
       setIsAuthenticated(true);
       setError('');
+      localStorage.setItem('adminAuth', 'true');
+      localStorage.setItem('adminPass', password);
     } else {
       setError('Mật khẩu không đúng!');
     }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('adminAuth');
+    localStorage.removeItem('adminPass');
+    setIsAuthenticated(false);
+    setPassword('');
   };
 
   const handlePaymentChange = async (id, currentValue) => {
@@ -206,9 +215,14 @@ export default function Admin() {
     <div>
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '15px'}}>
         <h1 className="title" style={{fontSize: '2.5rem', margin: 0}}>QUẢN LÝ LIÊN HOAN</h1>
-        <button onClick={exportToWord} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', fontSize: '1.1rem'}}>
-          <Download size={20} /> Xuất File Word
-        </button>
+        <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap'}}>
+          <button onClick={handleLogout} className="btn" style={{backgroundColor: 'rgba(255, 77, 79, 0.2)', color: '#ff4d4f', border: '1px solid rgba(255, 77, 79, 0.5)', padding: '10px 20px', fontSize: '1.1rem', borderRadius: '8px', cursor: 'pointer', display: 'flex', alignItems: 'center'}}>
+            Đăng xuất
+          </button>
+          <button onClick={exportToWord} className="btn btn-primary" style={{display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', fontSize: '1.1rem'}}>
+            <Download size={20} /> Xuất File Word
+          </button>
+        </div>
       </div>
       
       <div style={{marginBottom: '25px', textAlign: 'center'}}>
