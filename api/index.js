@@ -34,6 +34,7 @@ try {
 
 const db = admin.firestore();
 const studentsCollection = db.collection('students_party_12d10');
+const configCollection = db.collection('system_config');
 
 // API Khởi tạo dữ liệu gốc
 app.get('/api/init', async (req, res) => {
@@ -74,10 +75,47 @@ app.get('/api/students', async (req, res) => {
   }
 });
 
+// API Cấu hình trạng thái (Khóa danh sách)
+app.get('/api/config', async (req, res) => {
+  try {
+    const doc = await configCollection.doc('status').get();
+    if (!doc.exists) {
+      return res.json({ isLocked: false });
+    }
+    res.json(doc.data());
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi lấy cấu hình' });
+  }
+});
+
+app.post('/api/config/toggle-lock', async (req, res) => {
+  const { password, isLocked } = req.body;
+  if (password !== '12d10@2025') return res.status(403).json({ error: 'Sai mật khẩu!' });
+  try {
+    await configCollection.doc('status').set({ isLocked });
+    res.json({ success: true, isLocked });
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi cập nhật cấu hình' });
+  }
+});
+
 // API Cập nhật trạng thái tham gia
 app.post('/api/students/update-participation', async (req, res) => {
-  const { id, field, value } = req.body;
+  const { id, field, value, password } = req.body;
+  const isAdmin = password === '12d10@2025';
+
   try {
+    const configDoc = await configCollection.doc('status').get();
+    const isLocked = configDoc.exists ? configDoc.data().isLocked : false;
+
+    if (isLocked && !isAdmin) {
+      return res.status(403).json({ error: 'Danh sách đã bị giáo viên chốt. Không thể thay đổi.' });
+    }
+
+    if (value === false && !isAdmin) {
+      return res.status(403).json({ error: 'Không thể tự hủy đăng ký. Vui lòng liên hệ giáo viên!' });
+    }
+
     const docRef = studentsCollection.doc(id.toString());
     await docRef.update({
       [field]: value
