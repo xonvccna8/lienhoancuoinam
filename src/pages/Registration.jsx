@@ -60,6 +60,7 @@ export default function Registration() {
               <th>Họ và tên</th>
               <th style={{textAlign: 'center'}}>Học sinh tham gia</th>
               <th style={{textAlign: 'center'}}>Phụ huynh tham gia</th>
+              <th style={{textAlign: 'center', color: '#ffdf00'}}>Phụ huynh cam kết</th>
             </tr>
           </thead>
           <tbody>
@@ -84,6 +85,16 @@ export default function Registration() {
                       className="custom-checkbox"
                       checked={student.parentParticipating}
                       onChange={() => handleCheckboxChange(student.id, 'parentParticipating', student.parentParticipating)}
+                    />
+                  </div>
+                </td>
+                <td>
+                  <div className="checkbox-container">
+                    <input 
+                      type="checkbox" 
+                      className="custom-checkbox"
+                      checked={student.parentCommitted || false}
+                      onChange={() => handleCheckboxChange(student.id, 'parentCommitted', student.parentCommitted || false)}
                     />
                   </div>
                 </td>

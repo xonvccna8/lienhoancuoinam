@@ -74,6 +74,30 @@ export default function Admin() {
     }
   };
 
+  const handleCommitmentChange = async (id, currentValue) => {
+    const newValue = !currentValue;
+    setStudents(prev => prev.map(student => 
+      student.id === id ? { ...student, parentCommitted: newValue } : student
+    ));
+
+    try {
+      // Dùng chung api update-participation vì không cần bảo mật gắt gao như tiền bạc,
+      // hoặc có thể dùng chung nếu không yêu cầu pass. Nhưng nếu trang admin đã có pass, 
+      // ta có thể tái sử dụng update-participation (api public).
+      await axios.post(`${API_URL}/students/update-participation`, {
+        id,
+        field: 'parentCommitted',
+        value: newValue
+      });
+    } catch (error) {
+      console.error("Lỗi cập nhật cam kết:", error);
+      setStudents(prev => prev.map(student => 
+        student.id === id ? { ...student, parentCommitted: currentValue } : student
+      ));
+      alert("Lỗi khi cập nhật trạng thái cam kết.");
+    }
+  };
+
   const handleEditClick = (student) => {
     setEditingId(student.id);
     setEditName(student.name);
@@ -126,10 +150,11 @@ export default function Admin() {
     const tableRows = [
       new TableRow({
         children: [
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "STT", bold: true })] })], width: { size: 10, type: WidthType.PERCENTAGE } }),
-          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Họ và tên", bold: true })] })], width: { size: 40, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "STT", bold: true })] })], width: { size: 5, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Họ và tên", bold: true })] })], width: { size: 25, type: WidthType.PERCENTAGE } }),
           new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "HS Tham gia", bold: true })] })], width: { size: 15, type: WidthType.PERCENTAGE } }),
           new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "PH Tham gia", bold: true })] })], width: { size: 15, type: WidthType.PERCENTAGE } }),
+          new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "PH Cam kết", bold: true })] })], width: { size: 20, type: WidthType.PERCENTAGE } }),
           new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: "Đã đóng tiền", bold: true })] })], width: { size: 20, type: WidthType.PERCENTAGE } }),
         ],
       }),
@@ -140,6 +165,7 @@ export default function Admin() {
             new TableCell({ children: [new Paragraph(student.name)] }),
             new TableCell({ children: [new Paragraph(student.studentParticipating ? "Có" : "Không")] }),
             new TableCell({ children: [new Paragraph(student.parentParticipating ? "Có" : "Không")] }),
+            new TableCell({ children: [new Paragraph(student.parentCommitted ? "Đã cam kết" : "Chưa")] }),
             new TableCell({ children: [new Paragraph(student.hasPaid ? "Rồi" : "Chưa")] }),
           ],
         });
@@ -277,6 +303,7 @@ export default function Admin() {
               <th>Họ và tên</th>
               <th style={{textAlign: 'center'}}>HS Tham gia</th>
               <th style={{textAlign: 'center'}}>PH Tham gia</th>
+              <th style={{textAlign: 'center', color: '#ffdf00'}}>PH Cam kết</th>
               <th style={{textAlign: 'center', color: '#4ade80'}}>Đóng tiền</th>
             </tr>
           </thead>
@@ -313,6 +340,16 @@ export default function Admin() {
                 </td>
                 <td style={{textAlign: 'center'}}>
                   {student.parentParticipating ? '✅' : '❌'}
+                </td>
+                <td>
+                  <div className="checkbox-container">
+                    <input 
+                      type="checkbox" 
+                      className="custom-checkbox"
+                      checked={student.parentCommitted || false}
+                      onChange={() => handleCommitmentChange(student.id, student.parentCommitted || false)}
+                    />
+                  </div>
                 </td>
                 <td>
                   <div className="checkbox-container">
