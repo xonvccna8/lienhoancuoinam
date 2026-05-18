@@ -7,16 +7,20 @@ yarn-error.log*
 
 # Dependencies
 node_modules/
-backend/node_modules/
-frontend/node_modules/
 
 # Firebase credentials (CRITICAL SECURITY)
-backend/firebase-service-account.json
+firebase-service-account.json
+api/firebase-service-account.json
 *.json.bak
 
+# Vercel env
+.env
+.env.local
+.env.*
+
 # Vite/React build output
-frontend/dist/
-frontend/dist-ssr/
+dist/
+dist-ssr/
 *.local
 
 # Editor directories and files

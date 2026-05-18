@@ -2,41 +2,63 @@ const express = require('express');
 const cors = require('cors');
 const admin = require('firebase-admin');
 const studentsList = require('./studentsData');
-const serviceAccount = require('./firebase-service-account.json');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Khởi tạo Firebase Admin
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
-});
+// Firebase Admin khởi tạo qua Environment Variables trên Vercel
+let serviceAccount;
+
+try {
+  // Ưu tiên đọc từ biến môi trường (Vercel)
+  if (process.env.FIREBASE_PRIVATE_KEY) {
+    serviceAccount = {
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'), // Xử lý xuống dòng
+    };
+  } else {
+    // Chạy cục bộ
+    serviceAccount = require('./firebase-service-account.json');
+  }
+
+  if (!admin.apps.length) {
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount)
+    });
+  }
+} catch (error) {
+  console.error("Lỗi cấu hình Firebase:", error);
+}
 
 const db = admin.firestore();
 const studentsCollection = db.collection('students_party_12d10');
 
-// Khởi tạo dữ liệu nếu chưa có
-async function initData() {
-  const snapshot = await studentsCollection.limit(1).get();
-  if (snapshot.empty) {
-    console.log("Đang khởi tạo dữ liệu học sinh...");
-    const batch = db.batch();
-    studentsList.forEach(student => {
-      const docRef = studentsCollection.doc(student.id.toString());
-      batch.set(docRef, {
-        id: student.id,
-        name: student.name,
-        studentParticipating: false,
-        parentParticipating: false,
-        hasPaid: false
+// API Khởi tạo dữ liệu gốc
+app.get('/api/init', async (req, res) => {
+  try {
+    const snapshot = await studentsCollection.limit(1).get();
+    if (snapshot.empty) {
+      const batch = db.batch();
+      studentsList.forEach(student => {
+        const docRef = studentsCollection.doc(student.id.toString());
+        batch.set(docRef, {
+          id: student.id,
+          name: student.name,
+          studentParticipating: false,
+          parentParticipating: false,
+          hasPaid: false
+        });
       });
-    });
-    await batch.commit();
-    console.log("Khởi tạo dữ liệu thành công!");
+      await batch.commit();
+      return res.json({ success: true, message: "Khởi tạo dữ liệu thành công!" });
+    }
+    res.json({ success: true, message: "Dữ liệu đã tồn tại." });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
-}
-initData();
+});
 
 // API Lấy danh sách học sinh
 app.get('/api/students', async (req, res) => {
@@ -55,7 +77,6 @@ app.get('/api/students', async (req, res) => {
 // API Cập nhật trạng thái tham gia
 app.post('/api/students/update-participation', async (req, res) => {
   const { id, field, value } = req.body;
-  // field: 'studentParticipating' hoặc 'parentParticipating'
   try {
     const docRef = studentsCollection.doc(id.toString());
     await docRef.update({
@@ -101,7 +122,5 @@ app.post('/api/students/update-name', async (req, res) => {
   }
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Backend server is running on port ${PORT}`);
-});
+// Export cho Vercel Serverless
+module.exports = app;

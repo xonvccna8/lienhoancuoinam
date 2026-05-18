@@ -4,7 +4,7 @@ import { Edit2, Save, Download } from 'lucide-react';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, HeadingLevel, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = '/api';
 
 export default function Admin() {
   const [students, setStudents] = useState([]);
